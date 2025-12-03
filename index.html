@@ -1,257 +1,49 @@
+<!-- Full Single-File Game: index.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Maze Chase – Ultimate Version</title>
-  <style>
-    body {
-      margin: 0;
-      background: #111;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      flex-direction: column;
-      color: white;
-      font-family: Arial;
-      overflow: hidden;
-    }
-    canvas {
-      background: #000;
-      border: 4px solid #fff;
-      touch-action: none;
-    }
-
-    #menu, #levelSelect {
-      position: absolute;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
-      background: rgba(0,0,0,0.95);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      gap: 20px;
-      font-size: 28px;
-    }
-
-    button {
-      padding: 12px 24px;
-      font-size: 20px;
-      background: #ff5fa2;
-      color: white;
-      border: none;
-      border-radius: 12px;
-    }
-
-    #controller {
-      position: fixed;
-      bottom: 20px;
-      display: flex;
-      gap: 20px;
-      z-index: 2;
-    }
-    .btn {
-      width: 70px;
-      height: 70px;
-      background: #444;
-      border-radius: 50%;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-size: 30px;
-      user-select: none;
-      touch-action: none;
-    }
-
-    #scoreBox {
-      position: fixed;
-      top: 10px;
-      left: 10px;
-      font-size: 22px;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cute Maze Chase</title>
+<style>
+body { margin:0; background:linear-gradient(135deg,#ffb3da,#ffcce8,#ffd6f2); font-family:Poppins,sans-serif; overflow:hidden; }
+#loader{position:fixed;width:100%;height:100%;background:#ffdaf0;display:flex;justify-content:center;align-items:center;flex-direction:column;z-index:9999;animation:fadeOut .6s ease forwards;animation-delay:2.5s;}
+.loader-spinner{width:60px;height:60px;border:6px solid #ff8ac6;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;}
+#loader p{margin-top:20px;font-size:18px;color:#ff4fa7;}
+#winScreen,#loseScreen{position:fixed;inset:0;background:rgba(255,200,230,.9);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:999;text-align:center;}
+#winScreen h1,#loseScreen h1{color:#ff2f8e;font-size:40px;}
+#winScreen button,#loseScreen button{margin-top:15px;font-size:20px;padding:12px 24px;border-radius:10px;border:none;background:#ff78c9;color:#fff;}
+#gameCanvas{display:block;margin:20px auto;background:#ffe3f5;box-shadow:0 0 40px rgba(255,120,180,.7);border:4px solid #ff7cbc;border-radius:20px;}
+#controls{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);text-align:center;}
+#controls button{width:70px;height:70px;margin:5px;border:none;border-radius:50%;background:#ff9fd4;font-size:30px;color:white;box-shadow:0 0 15px rgba(255,150,200,.6);} .mid{display:flex;justify-content:center;}
+.particle{position:absolute;width:6px;height:6px;background:#fff;border-radius:50%;box-shadow:0 0 8px #fff;pointer-events:none;animation:fade .8s linear forwards;}
+@keyframes spin{to{transform:rotate(360deg);}} @keyframes fade{to{opacity:0;transform:scale(2);}} @keyframes fadeOut{to{opacity:0;pointer-events:none;}}
+</style>
 </head>
 <body>
-
-  <div id="menu">
-    <div style="font-size:40px;">Beby run, I’m coming 😈❤️</div>
-    <button onclick="startGame()">Start Game</button>
-    <button onclick="openLevels()">Level Select</button>
-  </div>
-
-  <div id="levelSelect" style="display:none;">
-    <div style="font-size:32px;">Choose Level</div>
-    <button onclick="chooseLevel(0)">Level 1</button>
-    <button onclick="chooseLevel(1)">Level 2</button>
-    <button onclick="closeLevels()">Back</button>
-  </div>
-
-  <div id="scoreBox">Score: 0 | Time: 0s</div>
-
-  <canvas id="game" width="640" height="640"></canvas>
-
-  <!-- MOBILE CONTROLS -->
-  <div id="controller">
-    <div class="btn" id="left">◀</div>
-    <div class="btn" id="up">▲</div>
-    <div class="btn" id="down">▼</div>
-    <div class="btn" id="right">▶</div>
-  </div>
-
-  <script>
-    const canvas = document.getElementById('game');
-    const ctx = canvas.getContext('2d');
-
-    const youImg = new Image();
-    youImg.src = 'my.png';
-
-    const herImg = new Image();
-    herImg.src = 'her.png';
-
-    const heart = new Image();
-    heart.src = 'https://i.imgur.com/7w2Q4aN.png';
-
-    let hearts = [];
-
-    const chompSound = new Audio('https://audio.jukehost.co.uk/3zc3mr2zd');
-    const stepSound = new Audio('https://audio.jukehost.co.uk/LiQ9');
-
-    const levels = [
-      [
-        [1,1,1,1,1,1,1,1,1,1],
-        [1,0,0,0,0,0,0,0,0,1],
-        [1,0,1,1,0,1,1,1,0,1],
-        [1,0,1,0,0,0,0,1,0,1],
-        [1,0,1,0,1,1,0,1,0,1],
-        [1,0,0,0,0,0,0,1,0,1],
-        [1,1,1,1,1,0,1,1,0,1],
-        [1,0,0,0,1,0,0,0,0,1],
-        [1,0,1,0,1,1,1,1,0,1],
-        [1,1,1,1,1,1,1,1,1,1]
-      ],
-      [
-        [1,1,1,1,1,1,1,1,1,1],
-        [1,0,0,0,1,0,0,0,0,1],
-        [1,0,1,0,1,0,1,1,0,1],
-        [1,0,1,0,0,0,0,1,0,1],
-        [1,0,1,1,1,1,0,1,0,1],
-        [1,0,0,0,0,0,0,1,0,1],
-        [1,1,1,1,1,1,0,1,0,1],
-        [1,0,0,0,0,0,0,1,0,1],
-        [1,0,1,1,1,1,1,1,0,1],
-        [1,1,1,1,1,1,1,1,1,1]
-      ]
-    ];
-
-    let levelIndex = 0;
-    let maze;
-
-    const tile = 64;
-
-    let you;
-    let her;
-
-    let score = 0;
-    let time = 0;
-    let timerInterval;
-
-    const move = { x: 0, y: 0 };
-
-    function startGame(){
-      document.getElementById('menu').style.display = 'none';
-      loadLevel(levelIndex);
-      timerInterval = setInterval(() => { time++; updateScore(); }, 1000);
-    }
-
-    function openLevels(){
-      document.getElementById('levelSelect').style.display = 'flex';
-    }
-
-    function closeLevels(){
-      document.getElementById('levelSelect').style.display = 'none';
-    }
-
-    function chooseLevel(i){
-      levelIndex = i;
-      closeLevels();
-      startGame();
-    }
-
-    function loadLevel(i){
-      maze = levels[i];
-      you = { x: 1, y: 1 };
-      her = { x: 8, y: 8 };
-      score = 0;
-      time = 0;
-    }
-
-    function updateScore(){
-      document.getElementById('scoreBox').innerText = `Score: ${score} | Time: ${time}s`;
-    }
-
-    function setControl() {
-      document.getElementById('up').ontouchstart = () => move.y = -1;
-      document.getElementById('down').ontouchstart = () => move.y = 1;
-      document.getElementById('left').ontouchstart = () => move.x = -1;
-      document.getElementById('right').ontouchstart = () => move.x = 1;
-
-      document.querySelectorAll('.btn').forEach(btn => {
-        btn.ontouchend = () => { move.x = 0; move.y = 0; };
-      });
-    }
-
-    function canMove(x, y) {
-      return maze[y] && maze[y][x] === 0;
-    }
-
-    function update() {
-      let nx = you.x + move.x;
-      let ny = you.y + move.y;
-
-      if (canMove(nx, ny)) {
-        you.x = nx;
-        you.y = ny;
-      }
-
-      let best = { x: her.x, y: her.y, dist: -9999 };
-      const dirs = [ [0,-1], [0,1], [-1,0], [1,0] ];
-
-      dirs.forEach(d => {
-        let hx = her.x + d[0];
-        let hy = her.y + d[1];
-        if (canMove(hx, hy)) {
-          let d2 = dist(hx, hy, you.x, you.y);
-          if (d2 > best.dist) best = { x: hx, y: hy, dist: d2 };
-        }
-      });
-
-      her.x = best.x;
-      her.y = best.y;
-
-      if (you.x === her.x && you.y === her.y) caught();
-
-      hearts = hearts.filter(h => h.life > 0);
-      hearts.forEach(h => h.life--);
-    }
-
-    function dist(x1, y1, x2, y2) {
-      return Math.hypot(x1 - x2, y1 - y2);
-    }
-
-    function caught(){
-      score++;
-      updateScore();
-
-      hearts.push({ x: her.x * tile, y: her.y * tile, life: 30 });
-
-      her = { x: 8, y: 8 };
-      chompSound.play();
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      for (let y = 0; y < maze.length; y++){
-        for (let x = 
+<div id="loader"><div class="loader-spinner"></div><p>Loading cuteness...</p></div>
+<div id="winScreen"><h1>🎉 You Win Baby! 🎉</h1><button onclick="location.reload()">Play Again</button></div>
+<div id="loseScreen"><h1>💔 Game Over 💔</h1><button onclick="location.reload()">Try Again</button></div>
+<canvas id="gameCanvas"></canvas>
+<div id="controls"><button data-dir="up">▲</button><div class="mid"><button data-dir="left">◀</button><button data-dir="right">▶</button></div><button data-dir="down">▼</button></div>
+<audio id="moveSfx"><source src="move.mp3"></audio>
+<audio id="bgm" loop><source src="cute_music.mp3"></audio>
+<script>
+window.onload=()=>{
+const canvas=document.getElementById("gameCanvas"),ctx=canvas.getContext("2d");canvas.width=420;canvas.height=420;
+const bgm=document.getElementById("bgm"),moveSfx=document.getElementById("moveSfx");bgm.volume=.4;bgm.play().catch(()=>{document.body.addEventListener("click",()=>bgm.play(),{once:true});});
+const charImg=new Image();charImg.src="char.png";
+const tileSize=30,tileColor="#ff9fd4",glowColor="rgba(255,153,204,.8)";
+const maze=[[1,1,1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,1,0,0,0,0,0,1,0,0,1],[1,0,1,0,1,0,1,1,1,0,1,0,1,1],[1,0,1,0,0,0,0,1,0,0,1,0,0,1],[1,0,1,1,1,1,0,1,1,0,1,1,0,1],[1,0,0,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1,1,1]];
+let player={x:1,y:1};const goal={x:12,y:5};
+function drawMaze(){for(let y=0;y<maze.length;y++){for(let x=0;x<maze[0].length;x++){if(maze[y][x]===1){ctx.shadowColor=glowColor;ctx.shadowBlur=20;ctx.fillStyle=tileColor;ctx.fillRect(x*tileSize,y*tileSize,tileSize,tileSize);}}}}
+function drawPlayer(){ctx.shadowBlur=0;ctx.drawImage(charImg,player.x*tileSize+5,player.y*tileSize+5,20,20);spawnParticles(player.x*tileSize+15,player.y*tileSize+15);} 
+function spawnParticles(x,y){for(let i=0;i<3;i++){const p=document.createElement("div");p.className="particle";document.body.appendChild(p);p.style.left=x+(Math.random()*20-10)+"px";p.style.top=y+(Math.random()*20-10)+"px";setTimeout(()=>p.remove(),800);}}
+function movePlayer(dx,dy){const nx=player.x+dx,ny=player.y+dy;if(maze[ny]&&maze[ny][nx]===0){player.x=nx;player.y=ny;moveSfx.play();}checkWin();}
+function checkWin(){if(player.x===goal.x&&player.y===goal.y){document.getElementById("winScreen").style.display="flex";}}
+document.addEventListener("keydown",e=>{if(e.key==="ArrowUp")movePlayer(0,-1);if(e.key==="ArrowDown")movePlayer(0,1);if(e.key==="ArrowLeft")movePlayer(-1,0);if(e.key==="ArrowRight")movePlayer(1,0);});
+document.querySelectorAll("#controls button").forEach(btn=>{btn.addEventListener("click",()=>{const d=btn.getAttribute("data-dir");if(d==="up")movePlayer(0,-1);if(d==="down")movePlayer(0,1);if(d==="left")movePlayer(-1,0);if(d==="right")movePlayer(1,0);});});
+function loop(){ctx.clearRect(0,0,canvas.width,canvas.height);drawMaze();drawPlayer();requestAnimationFrame(loop);}loop();};
+</script>
+</body>
+</html>
